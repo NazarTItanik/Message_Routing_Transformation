@@ -1,0 +1,590 @@
+[
+  {
+    "id": "example-tab",
+    "type": "tab",
+    "label": "Example",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "6912ea57ef27c752",
+    "type": "tab",
+    "label": "Message transformation",
+    "disabled": false,
+    "info": "",
+    "env": []
+  },
+  {
+    "id": "hello-input",
+    "type": "http in",
+    "z": "example-tab",
+    "name": "",
+    "url": "/hello",
+    "method": "get",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 120,
+    "y": 120,
+    "wires": [
+      [
+        "hello-function"
+      ]
+    ]
+  },
+  {
+    "id": "hello-function",
+    "type": "function",
+    "z": "example-tab",
+    "name": "Hello Response",
+    "func": "msg.payload = { message: \"Hello from Node-RED\" };\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 320,
+    "y": 120,
+    "wires": [
+      [
+        "hello-output"
+      ]
+    ]
+  },
+  {
+    "id": "hello-output",
+    "type": "http response",
+    "z": "example-tab",
+    "name": "",
+    "statusCode": "",
+    "headers": {},
+    "x": 540,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "web_input",
+    "type": "http in",
+    "z": "6912ea57ef27c752",
+    "name": "POST /order/web",
+    "url": "/order/web",
+    "method": "post",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 110,
+    "y": 100,
+    "wires": [
+      [
+        "add_source"
+      ]
+    ]
+  },
+  {
+    "id": "mobile_input",
+    "type": "http in",
+    "z": "6912ea57ef27c752",
+    "name": "POST /order/mobile",
+    "url": "/order/mobile",
+    "method": "post",
+    "upload": false,
+    "skipBodyParsing": false,
+    "swaggerDoc": "",
+    "x": 110,
+    "y": 160,
+    "wires": [
+      [
+        "add_source"
+      ]
+    ]
+  },
+  {
+    "id": "b2b_input",
+    "type": "http in",
+    "z": "6912ea57ef27c752",
+    "name": "POST /order/b2b",
+    "url": "/order/b2b",
+    "method": "post",
+    "upload": false,
+    "skipBodyParsing": true,
+    "swaggerDoc": "",
+    "x": 110,
+    "y": 220,
+    "wires": [
+      [
+        "add_source"
+      ]
+    ]
+  },
+  {
+    "id": "add_source",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Identify Source",
+    "func": "if (msg.req.url.includes('/web')) {\n    msg.source = 'web';\n} else if (msg.req.url.includes('/mobile')) {\n    msg.source = 'mobile';\n} else if (msg.req.url.includes('/b2b')) {\n    msg.source = 'b2b';\n}\n\nmsg.originalPayload = msg.payload;\n\nnode.warn(`Processing ${msg.source} order`);\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 320,
+    "y": 160,
+    "wires": [
+      [
+        "content_router"
+      ]
+    ]
+  },
+  {
+    "id": "content_router",
+    "type": "switch",
+    "z": "6912ea57ef27c752",
+    "name": "Content-Based Router",
+    "property": "source",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "web",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "mobile",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "b2b",
+        "vt": "str"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 3,
+    "x": 520,
+    "y": 160,
+    "wires": [
+      [
+        "web_transform"
+      ],
+      [
+        "mobile_transform"
+      ],
+      [
+        "182bbb56f240480d"
+      ]
+    ]
+  },
+  {
+    "id": "web_transform",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Transform Web",
+    "func": "const input = msg.payload;\n\nconst canonicalOrder = {\n    orderId: input.orderId || input.orderNumber,\n    orderType: \"standard\",\n    source: \"web\",\n    receivedAt: new Date().toISOString(),\n    customer: {\n        name: input.customer?.name || \"\",\n        email: input.customer?.email || \"\",\n        address: {\n            street: input.customer?.address?.street || \"\",\n            city: input.customer?.address?.city || \"\",\n            postalCode: input.customer?.address?.postalCode || \"\",\n            country: input.customer?.address?.country || \"\"\n        }\n    },\n    items: (input.items || []).map(item => ({\n        productId: item.productId,\n        productName: item.productName,\n        quantity: item.quantity,\n        unitPrice: null,\n        currency: null,\n        taxRate: null\n    })),\n    currency: null,\n    status: input.status || \"new\",\n    orderDate: input.orderDate || input.orderDateTime || new Date().toISOString()\n};\n\nmsg.payload = canonicalOrder;\nnode.warn(`Web order transformed: ${canonicalOrder.orderId}`);\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1020,
+    "y": 120,
+    "wires": [
+      [
+        "9adbcb1ba2671cf5"
+      ]
+    ]
+  },
+  {
+    "id": "mobile_transform",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Transform Mobile",
+    "func": "const input = msg.payload;\n\nconst addressParts = (input.addr || \"\").split(', ');\nconst address = {\n    street: addressParts[0] || \"\",\n    city: addressParts[1] || \"\",\n    postalCode: addressParts[2] || \"\",\n    country: addressParts[3] || \"\"\n};\n\n\nconst receivedAt = input.ts ? new Date(input.ts * 1000).toISOString() : new Date().toISOString();\n\n\nconst statusMap = { 0: \"new\", 1: \"processing\", 2: \"shipped\", 3: \"delivered\" };\nconst status = statusMap[input.st] || \"new\";\n\nconst currencyMap = { 840: \"USD\", 978: \"EUR\", 826: \"GBP\" };\nconst currency = currencyMap[input.cur] || \"EUR\";\n\nconst canonicalOrder = {\n    orderId: input.oid,\n    orderType: input.ot || \"express\",\n    source: \"mobile\",\n    receivedAt: receivedAt,\n    customer: {\n        name: input.cust_name,\n        email: input.cust_email,\n        address: address\n    },\n    items: [{\n        productId: `PROD-${input.prod_id}`, \n        productName: input.prod_name,\n        quantity: input.qty,\n        unitPrice: null,  \n        currency: null,    \n        taxRate: null     \n    }],\n    currency: currency,\n    status: status,\n    orderDate: receivedAt\n};\n\nmsg.payload = canonicalOrder;\n\nnode.warn(`Mobile order transformed: ${canonicalOrder.orderId} → status: ${status}, currency: ${currency}`);\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1030,
+    "y": 160,
+    "wires": [
+      [
+        "9adbcb1ba2671cf5"
+      ]
+    ]
+  },
+  {
+    "id": "b2b_transform",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Transform B2B",
+    "func": "try {\n    const po = msg.payload.PurchaseOrder;\n\n    function text(node) {\n        if (!node) return undefined;\n        if (typeof node === \"string\") return node;\n        if (Array.isArray(node)) return text(node[0]);\n        if (typeof node === \"object\" && node._) return node._;\n        if (typeof node === \"object\" && node[\"$\"]) return undefined;\n        return String(node);\n    }\n\n    function attr(node, attrName) {\n        if (!node) return undefined;\n        const n = Array.isArray(node) ? node[0] : node;\n        return n?.[\"$\"]?.[attrName];\n    }\n\n    function normalizeProductId(sku) {\n        if (!sku) return \"PROD-UNKNOWN\";\n\n        let productId = sku.replace(/^SKU-/, '');\n\n        if (!productId.startsWith('PROD-')) {\n            productId = `PROD-${productId}`;\n        }\n        return productId;\n    }\n\n    const orderId   = po[\"$\"].orderId;\n    const orderType = po[\"$\"].orderType;\n    const orderDate = po[\"$\"].orderDate;\n\n    const buyer  = po.BuyerParty[0];\n    const shipTo = buyer.ShipToAddress[0];\n\n    const customer = {\n        name:  text(buyer.Name),\n        email: text(buyer.ContactEmail),\n        address: {\n            street:     text(shipTo.Street),\n            city:       text(shipTo.City),\n            postalCode: text(shipTo.PostalCode),\n            country:    attr(buyer.ShipToAddress, \"country\")\n        }\n    };\n\n    const lineItemsNode = po.LineItems[0];\n    const currency      = attr(po.LineItems, \"currency\");\n    const rawItems      = lineItemsNode.LineItem;\n\n    const items = rawItems.map(li => ({\n        productId:   normalizeProductId(li[\"$\"].sku),\n        productName: text(li.Description),\n        quantity:    parseInt(li[\"$\"].quantity, 10),\n        unitPrice:   0,\n        currency:    currency,\n        taxRate:     0\n    }));\n\n    const STATUS_MAP = {\n        \"NEW\":        \"new\",\n        \"PROCESSING\": \"processing\",\n        \"SHIPPED\":    \"shipped\",\n        \"DELIVERED\":  \"delivered\"\n    };\n    const rawStatus = text(po.Status);\n    const status    = STATUS_MAP[rawStatus] ?? rawStatus.toLowerCase();\n\n    msg.payload = {\n        orderId,\n        orderType,\n        source:     \"b2b\",\n        receivedAt: new Date().toISOString(),\n        customer,\n        items,\n        currency,\n        status,\n        orderDate\n    };\n\n    return msg;\n\n} catch (err) {\n    node.error(\"Failed to map XML to canonical model: \" + err.message, msg);\n    msg.error = {\n        message:   err.message,\n        stage:     \"xml-to-canonical\",\n        timestamp: new Date().toISOString(),\n        raw:       msg.payload\n    };\n    return msg; \n}",
+    "outputs": 1,
+    "timeout": "",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1020,
+    "y": 200,
+    "wires": [
+      [
+        "9adbcb1ba2671cf5"
+      ]
+    ]
+  },
+  {
+    "id": "3ed85363b2542562",
+    "type": "xml",
+    "z": "6912ea57ef27c752",
+    "name": "",
+    "property": "payload",
+    "attr": "",
+    "chr": "",
+    "x": 870,
+    "y": 200,
+    "wires": [
+      [
+        "b2b_transform"
+      ]
+    ]
+  },
+  {
+    "id": "9adbcb1ba2671cf5",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Prepare enrichment",
+    "func": "const order = msg.payload;\n\nif (!order || order.items.length === 0) {\n    node.warn('No items to enrich — bypassing pricing pipeline');\n    return [null, msg];\n}\n\nconst itemCount = order.items.length;\nflow.set('totalItems', itemCount);\nglobal.set('totalItems', itemCount);\n\nmsg.totalItems = itemCount;\nmsg.itemsProcessed = 0;\nmsg.originalOrder = JSON.parse(JSON.stringify(order));\nmsg.payload = order.items;\n\nnode.warn(`Preparing to enrich ${itemCount} items`);\n\nreturn [msg, null];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1250,
+    "y": 160,
+    "wires": [
+      [
+        "b365fc1cf6749da6"
+      ],
+      [
+        "f58ffd5a9075c13b"
+      ]
+    ]
+  },
+  {
+    "id": "b365fc1cf6749da6",
+    "type": "split",
+    "z": "6912ea57ef27c752",
+    "name": "Split Items",
+    "splt": "1",
+    "spltType": "len",
+    "arraySplt": 1,
+    "arraySpltType": "len",
+    "stream": false,
+    "addname": "",
+    "property": "payload",
+    "x": 210,
+    "y": 380,
+    "wires": [
+      [
+        "a21066d319d9cd53"
+      ]
+    ]
+  },
+  {
+    "id": "a21066d319d9cd53",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Data for pricing request",
+    "func": "const item = msg.payload;\n\nif (!item.productId) {\n    node.error('Missing productId', item);\n    return null;\n}\n\nmsg.originalItem = JSON.parse(JSON.stringify(item));\n\nif (msg.parts) {\n    msg.itemIndex = msg.parts.index;\n}\n\nnode.warn(`Fetching pricing for: ${item.productId}`);\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 410,
+    "y": 380,
+    "wires": [
+      [
+        "e4b4a53479f08202"
+      ]
+    ]
+  },
+  {
+    "id": "e4b4a53479f08202",
+    "type": "http request",
+    "z": "6912ea57ef27c752",
+    "name": "",
+    "method": "GET",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "http://pricing-api:3000/pricing/{{{payload.productId}}}",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [
+      {
+        "keyType": "other",
+        "keyValue": "X-API-Key",
+        "valueType": "other",
+        "valueValue": "practice1-key-2024"
+      }
+    ],
+    "x": 610,
+    "y": 380,
+    "wires": [
+      [
+        "5bea495c98ea6adb"
+      ]
+    ]
+  },
+  {
+    "id": "5bea495c98ea6adb",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "enrich order with received data",
+    "func": "let pricingData = msg.payload;\nconst originalItem = msg.originalItem;\n\nif(typeof(pricingData) == \"string\"){\n    pricingData = JSON.parse(pricingData);\n}\nnode.warn(pricingData);\n\nif (pricingData && pricingData.unitPrice) {\n    originalItem.unitPrice = pricingData.unitPrice;\n    originalItem.currency = pricingData.currency;\n    originalItem.taxRate = pricingData.taxRate;\n    node.warn(`Price added for ${originalItem.productId}: ${pricingData.unitPrice}`);\n} else {\n    originalItem.unitPrice = 0;\n    originalItem.currency = 'EUR';\n    originalItem.taxRate = 0;\n    node.warn(`No pricing for ${originalItem.productId}, using defaults`);\n}\n\nmsg.payload = originalItem;\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 830,
+    "y": 380,
+    "wires": [
+      [
+        "a47f45bec6e61dd5"
+      ]
+    ]
+  },
+  {
+    "id": "a47f45bec6e61dd5",
+    "type": "join",
+    "z": "6912ea57ef27c752",
+    "name": "",
+    "mode": "auto",
+    "build": "array",
+    "property": "payload",
+    "propertyType": "msg",
+    "key": "topic",
+    "joiner": "\\n",
+    "joinerType": "str",
+    "useparts": false,
+    "accumulate": false,
+    "timeout": "",
+    "count": "",
+    "reduceRight": false,
+    "reduceExp": "",
+    "reduceInit": "",
+    "reduceInitType": "",
+    "reduceFixup": "",
+    "x": 1030,
+    "y": 380,
+    "wires": [
+      [
+        "8d37c683160e572a"
+      ]
+    ]
+  },
+  {
+    "id": "8d37c683160e572a",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Finalize order",
+    "func": "const enrichedItems = msg.payload; \nconst originalOrder = msg.originalOrder;  \n\nif (!originalOrder) {\n    node.error('No original order found!');\n    return msg;\n}\n\noriginalOrder.items = enrichedItems;\n\nif (!originalOrder.currency && enrichedItems.length > 0) {\n    originalOrder.currency = enrichedItems[0].currency || 'EUR';\n}\n\noriginalOrder.processedAt = new Date().toISOString();\noriginalOrder.itemCount = enrichedItems.length;\n\nmsg.payload = originalOrder;\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1180,
+    "y": 380,
+    "wires": [
+      [
+        "8bdaa83d09b514cc"
+      ]
+    ]
+  },
+  {
+    "id": "8bdaa83d09b514cc",
+    "type": "switch",
+    "z": "6912ea57ef27c752",
+    "name": "",
+    "property": "payload.orderType",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "standard",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "express",
+        "vt": "str"
+      },
+      {
+        "t": "eq",
+        "v": "b2b",
+        "vt": "str"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "true",
+    "repair": false,
+    "outputs": 4,
+    "x": 1330,
+    "y": 380,
+    "wires": [
+      [
+        "7604b98ac27cce7a"
+      ],
+      [
+        "a3c6eadebf6910f6"
+      ],
+      [
+        "fb89630d282826c8"
+      ],
+      [
+        "d19cd92d54b6b03f"
+      ]
+    ]
+  },
+  {
+    "id": "7604b98ac27cce7a",
+    "type": "http request",
+    "z": "6912ea57ef27c752",
+    "name": "Standard request",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "http://downstream-api:3001/downstream/standard",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 1530,
+    "y": 320,
+    "wires": [
+      [
+        "f58ffd5a9075c13b"
+      ]
+    ]
+  },
+  {
+    "id": "a3c6eadebf6910f6",
+    "type": "http request",
+    "z": "6912ea57ef27c752",
+    "name": "Express request",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "http://downstream-api:3001/downstream/express",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 1520,
+    "y": 360,
+    "wires": [
+      [
+        "f58ffd5a9075c13b"
+      ]
+    ]
+  },
+  {
+    "id": "fb89630d282826c8",
+    "type": "http request",
+    "z": "6912ea57ef27c752",
+    "name": "b2b request",
+    "method": "POST",
+    "ret": "obj",
+    "paytoqs": "ignore",
+    "url": "http://downstream-api:3001/downstream/b2b",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 1510,
+    "y": 400,
+    "wires": [
+      [
+        "f58ffd5a9075c13b"
+      ]
+    ]
+  },
+  {
+    "id": "f58ffd5a9075c13b",
+    "type": "http response",
+    "z": "6912ea57ef27c752",
+    "name": "",
+    "statusCode": "",
+    "headers": {},
+    "x": 1710,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "id": "182bbb56f240480d",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "Raw Data",
+    "func": "if (Buffer.isBuffer(msg.payload)) {\n    msg.payload = msg.payload.toString('utf8');\n}\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 740,
+    "y": 200,
+    "wires": [
+      [
+        "3ed85363b2542562"
+      ]
+    ]
+  },
+  {
+    "id": "d19cd92d54b6b03f",
+    "type": "function",
+    "z": "6912ea57ef27c752",
+    "name": "otherwise",
+    "func": "msg.statusCode = 400; \nmsg.payload = {error: \"unknown orderType\"}\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1500,
+    "y": 440,
+    "wires": [
+      [
+        "f58ffd5a9075c13b"
+      ]
+    ]
+  }
+]
